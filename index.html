@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mi Catálogo</title>
+<style>
+  :root {
+    --primary: #1a1a2e;
+    --accent: #e94560;
+    --accent2: #f5a623;
+    --bg: #f8f7f4;
+    --card-bg: #ffffff;
+    --text: #1a1a2e;
+    --text-muted: #6b7280;
+    --border: #e5e7eb;
+    --radius: 12px;
+    --shadow: 0 2px 12px rgba(0,0,0,0.08);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* === HEADER === */
+  header {
+    background: var(--primary);
+    color: white;
+    padding: 1rem 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.5px; }
+  .logo span { color: var(--accent); }
+  .header-actions { display: flex; gap: 8px; align-items: center; }
+
+  /* === BUTTONS === */
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 16px; border-radius: 8px; border: none;
+    font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.15s;
+  }
+  .btn-primary { background: var(--accent); color: white; }
+  .btn-primary:hover { background: #c73550; }
+  .btn-secondary { background: transparent; color: white; border: 1px solid rgba(255,255,255,0.3); }
+  .btn-secondary:hover { background: rgba(255,255,255,0.1); }
+  .btn-sm { padding: 6px 12px; font-size: 13px; }
+  .btn-danger { background: #fee2e2; color: #dc2626; }
+  .btn-danger:hover { background: #fca5a5; }
+  .btn-edit { background: #eff6ff; color: #2563eb; }
+  .btn-edit:hover { background: #bfdbfe; }
+  .btn-outline { background: white; color: var(--text); border: 1px solid var(--border); }
+  .btn-outline:hover { background: var(--bg); }
+
+  /* === NAV TABS === */
+  .nav-tabs {
+    display: flex;
+    background: white;
+    border-bottom: 1px solid var(--border);
+    padding: 0 1.25rem;
+    overflow-x: auto;
+  }
+  .nav-tab {
+    padding: 12px 16px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+    transition: all 0.15s;
+  }
+  .nav-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* === VIEWS === */
+  .view { display: none; padding: 1.25rem; }
+  .view.active { display: block; }
+
+  /* === PRODUCT GRID === */
+  .products-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 14px;
+    margin-top: 1rem;
+  }
+  .product-card {
+    background: var(--card-bg);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    transition: transform 0.15s, box-shadow 0.15s;
+    position: relative;
+  }
+  .product-card:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.12); }
+  .product-card img {
+    width: 100%; height: 160px; object-fit: cover;
+    display: block;
+  }
+  .product-card .no-img {
+    width: 100%; height: 160px;
+    background: linear-gradient(135deg, #f3f4f6, #e5e7eb);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 2.5rem;
+  }
+  .product-info { padding: 12px; }
+  .product-name { font-size: 14px; font-weight: 600; margin-bottom: 4px; line-height: 1.3; }
+  .product-desc { font-size: 12px; color: var(--text-muted); line-height: 1.4; margin-bottom: 8px; }
+  .product-price {
+    font-size: 16px; font-weight: 700; color: var(--accent);
+    background: #fff5f5; display: inline-block;
+    padding: 2px 8px; border-radius: 6px;
+  }
+  .product-category {
+    position: absolute; top: 8px; left: 8px;
+    background: var(--primary); color: white;
+    font-size: 11px; font-weight: 500;
+    padding: 2px 8px; border-radius: 20px;
+  }
+  .admin-actions {
+    display: flex; gap: 6px; padding: 8px 12px;
+    border-top: 1px solid var(--border);
+  }
+  .admin-actions button { flex: 1; }
+
+  /* === EMPTY STATE === */
+  .empty-state {
+    text-align: center;
+    padding: 3rem 1rem;
+    color: var(--text-muted);
+  }
+  .empty-state .icon { font-size: 3rem; margin-bottom: 1rem; }
+  .empty-state h3 { font-size: 1.1rem; margin-bottom: 0.5rem; color: var(--text); }
+
+  /* === MODAL === */
+  .modal-overlay {
+    display: none; position: fixed;
+    inset: 0; background: rgba(0,0,0,0.5);
+    z-index: 200; align-items: flex-end;
+    justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: white;
+    border-radius: 20px 20px 0 0;
+    width: 100%; max-width: 500px;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 1.5rem 1.25rem;
+    animation: slideUp 0.25s ease;
+  }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .modal-title {
+    font-size: 1.1rem; font-weight: 700; margin-bottom: 1.25rem;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .modal-close { background: none; border: none; font-size: 1.25rem; cursor: pointer; color: var(--text-muted); }
+
+  /* === FORM === */
+  .form-group { margin-bottom: 1rem; }
+  label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; color: var(--text); }
+  input[type=text], input[type=number], textarea, select {
+    width: 100%; padding: 10px 12px;
+    border: 1.5px solid var(--border); border-radius: 8px;
+    font-size: 14px; font-family: inherit;
+    transition: border-color 0.15s;
+    background: white; color: var(--text);
+  }
+  input:focus, textarea:focus, select:focus {
+    outline: none; border-color: var(--accent);
+  }
+  textarea { min-height: 80px; resize: vertical; }
+
+  /* === IMAGE UPLOAD === */
+  .upload-area {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+  }
+  .upload-area:hover { border-color: var(--accent); background: #fff5f5; }
+  .upload-area input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .upload-icon { font-size: 2rem; margin-bottom: 8px; }
+  .upload-text { font-size: 13px; color: var(--text-muted); }
+  .img-preview { width: 100%; max-height: 200px; object-fit: cover; border-radius: 8px; margin-top: 8px; }
+
+  /* === SEARCH / FILTERS === */
+  .filters {
+    display: flex; gap: 8px;
+    flex-wrap: wrap; margin-bottom: 0;
+  }
+  .search-box {
+    flex: 1; min-width: 160px;
+    padding: 9px 12px 9px 36px;
+    border: 1.5px solid var(--border); border-radius: 8px;
+    font-size: 14px; background: white;
+    position: relative;
+  }
+  .search-wrap { position: relative; flex: 1; }
+  .search-icon {
+    position: absolute; left: 10px; top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-muted); font-size: 16px;
+    pointer-events: none;
+  }
+
+  /* === SHARE SECTION === */
+  .share-card {
+    background: white;
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    box-shadow: var(--shadow);
+    margin-bottom: 1rem;
+  }
+  .share-url {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 13px;
+    word-break: break-all;
+    margin: 10px 0;
+    color: var(--text-muted);
+  }
+  .share-btn {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: white;
+    cursor: pointer;
+    transition: background 0.15s;
+    width: 100%;
+    margin-bottom: 8px;
+    font-size: 14px; font-weight: 500;
+    text-decoration: none; color: var(--text);
+  }
+  .share-btn:hover { background: var(--bg); }
+  .share-btn .share-icon { font-size: 1.25rem; width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+
+  /* === LOGIN === */
+  .login-screen {
+    min-height: 100vh;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: var(--bg);
+    padding: 2rem;
+  }
+  .login-card {
+    background: white;
+    border-radius: 20px;
+    padding: 2rem;
+    width: 100%; max-width: 360px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.1);
+  }
+  .login-logo { text-align: center; margin-bottom: 1.5rem; }
+  .login-logo h1 { font-size: 1.75rem; font-weight: 800; color: var(--primary); }
+  .login-logo h1 span { color: var(--accent); }
+  .login-logo p { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+  .login-error { background: #fee2e2; color: #dc2626; padding: 10px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 1rem; display: none; }
+
+  /* === PUBLIC VIEW === */
+  #public-view {
+    min-height: 100vh;
+    display: none;
+  }
+  .public-header {
+    background: var(--primary);
+    color: white;
+    padding: 2rem 1.25rem;
+    text-align: center;
+  }
+  .public-header h1 { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.5px; }
+  .public-header h1 span { color: var(--accent); }
+  .public-header p { font-size: 14px; opacity: 0.7; margin-top: 6px; }
+  .catalog-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 14px;
+    padding: 1.25rem;
+  }
+  .public-card {
+    background: white;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .public-card img { width: 100%; height: 180px; object-fit: cover; display: block; }
+  .public-card .no-img {
+    width: 100%; height: 180px;
+    background: linear-gradient(135deg, #f3f4f6, #e5e7eb);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 3rem;
+  }
+  .public-card-info { padding: 12px; }
+  .public-card-name { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+  .public-card-desc { font-size: 12px; color: var(--text-muted); margin-bottom: 8px; }
+  .public-price { font-size: 18px; font-weight: 800; color: var(--accent); }
+  .public-category-badge {
+    display: inline-block;
+    background: #f3f4f6;
+    color: var(--text-muted);
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 20px;
+    margin-bottom: 6px;
+  }
+  .whatsapp-btn {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    background: #25d366; color: white;
+    padding: 10px; border-radius: 8px;
+    font-size: 13px; font-weight: 600;
+    text-decoration: none; margin: 8px 12px 12px;
+    transition: background 0.15s;
+  }
+  .whatsapp-btn:hover { background: #1da851; }
+
+  /* === CATEGORY FILTER === */
+  .category-pills {
+    display: flex; gap: 8px; overflow-x: auto;
+    padding: 12px 1.25rem;
+    scrollbar-width: none;
+  }
+  .category-pills::-webkit-scrollbar { display: none; }
+  .pill {
+    flex-shrink: 0;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 13px; font-weight: 500;
+    border: 1.5px solid var(--border);
+    background: white;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .pill.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+  /* === TOAST === */
+  .toast {
+    position: fixed; bottom: 24px; left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: var(--primary); color: white;
+    padding: 10px 20px; border-radius: 20px;
+    font-size: 14px; z-index: 999;
+    transition: transform 0.3s;
+    white-space: nowrap;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* === STATS === */
+  .stats-row {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 10px; margin-bottom: 1rem;
+  }
+  .stat-card {
+    background: white; border-radius: var(--radius);
+    padding: 14px; box-shadow: var(--shadow);
+    text-align: center;
+  }
+  .stat-num { font-size: 1.75rem; font-weight: 800; color: var(--accent); }
+  .stat-label { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+  /* === SETTINGS === */
+  .settings-section { margin-bottom: 1.5rem; }
+  .settings-section h3 { font-size: 14px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; }
+  .settings-item {
+    background: white; border-radius: var(--radius);
+    padding: 14px; box-shadow: var(--shadow);
+    margin-bottom: 8px;
+  }
+  .settings-item label { font-size: 14px; font-weight: 500; margin-bottom: 8px; display: block; }
+
+  /* === SECTION TITLE === */
+  .section-title { font-size: 1rem; font-weight: 700; margin-bottom: 12px; }
+  .section-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+
+<!-- ===== LOGIN ===== -->
+<div id="login-screen" class="login-screen">
+  <div class="login-card">
+    <div class="login-logo">
+      <h1>Mi<span>Catálogo</span></h1>
+      <p>Panel de administración</p>
+    </div>
+    <div id="login-error" class="login-error">Contraseña incorrecta</div>
+    <div class="form-group">
+      <label>Contraseña</label>
+      <input type="password" id="login-pass" placeholder="Ingresa tu contraseña" onkeydown="if(event.key==='Enter')doLogin()" />
+    </div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center;padding:12px" onclick="doLogin()">Ingresar al panel</button>
+    <div style="text-align:center;margin-top:1rem">
+      <a href="?view=catalog" style="font-size:13px;color:var(--text-muted)">Ver catálogo público →</a>
+    </div>
+  </div>
+</div>
+
+<!-- ===== ADMIN ===== -->
+<div id="admin-panel" style="display:none">
+  <header>
+    <div class="logo">Mi<span>Catálogo</span></div>
+    <div class="header-actions">
+      <button class="btn btn-secondary btn-sm" onclick="viewPublicCatalog()">👁 Ver catálogo</button>
+      <button class="btn btn-secondary btn-sm" onclick="logout()">Salir</button>
+    </div>
+  </header>
+
+  <div class="nav-tabs">
+    <div class="nav-tab active" onclick="showTab('tab-products',this)">📦 Productos</div>
+    <div class="nav-tab" onclick="showTab('tab-share',this)">🔗 Compartir</div>
+    <div class="nav-tab" onclick="showTab('tab-settings',this)">⚙️ Ajustes</div>
+  </div>
+
+  <!-- TAB: PRODUCTOS -->
+  <div id="tab-products" class="view active">
+    <div class="stats-row">
+      <div class="stat-card"><div class="stat-num" id="stat-total">0</div><div class="stat-label">Productos</div></div>
+      <div class="stat-card"><div class="stat-num" id="stat-cats">0</div><div class="stat-label">Categorías</div></div>
+    </div>
+    <div class="section-row">
+      <span class="section-title">Mis productos</span>
+      <button class="btn btn-primary btn-sm" onclick="openModal()">+ Agregar</button>
+    </div>
+    <div class="filters">
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="text" class="search-box" placeholder="Buscar producto..." oninput="renderAdminProducts()" id="admin-search" />
+      </div>
+    </div>
+    <div id="admin-grid" class="products-grid" style="margin-top:1rem"></div>
+  </div>
+
+  <!-- TAB: COMPARTIR -->
+  <div id="tab-share" class="view">
+    <div class="share-card">
+      <div style="font-weight:700;font-size:1rem;margin-bottom:6px">🌐 Enlace de tu catálogo</div>
+      <p style="font-size:13px;color:var(--text-muted);margin-bottom:8px">Comparte este enlace y tus clientes verán todos tus productos.</p>
+      <div class="share-url" id="share-url-display">—</div>
+      <button class="btn btn-primary btn-sm" onclick="copyLink()" style="width:100%;justify-content:center">Copiar enlace</button>
+    </div>
+
+    <div class="share-card">
+      <div style="font-weight:700;font-size:1rem;margin-bottom:10px">📤 Compartir por</div>
+      <a class="share-btn" onclick="shareWhatsApp()">
+        <div class="share-icon" style="background:#dcfce7">💬</div>
+        <span>WhatsApp</span>
+      </a>
+      <a class="share-btn" onclick="shareFacebook()">
+        <div class="share-icon" style="background:#dbeafe">📘</div>
+        <span>Facebook</span>
+      </a>
+      <a class="share-btn" onclick="shareInstagram()">
+        <div class="share-icon" style="background:#fce7f3">📸</div>
+        <span>Instagram (copiar enlace)</span>
+      </a>
+    </div>
+
+    <div class="share-card">
+      <div style="font-weight:700;font-size:1rem;margin-bottom:6px">📱 Código QR</div>
+      <p style="font-size:13px;color:var(--text-muted);margin-bottom:10px">Genera un QR para imprimir o compartir en redes.</p>
+      <div id="qr-area" style="text-align:center;padding:1rem;background:var(--bg);border-radius:8px">
+        <button class="btn btn-outline" onclick="generateQR()">Generar código QR</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: AJUSTES -->
+  <div id="tab-settings" class="view">
+    <div class="settings-section">
+      <h3>Información del negocio</h3>
+      <div class="settings-item">
+        <label>Nombre de tu tienda</label>
+        <input type="text" id="store-name" placeholder="Ej: Tienda de Ana" oninput="saveSettings()" />
+      </div>
+      <div class="settings-item">
+        <label>Descripción</label>
+        <textarea id="store-desc" placeholder="Descripción breve de tu negocio" rows="2" oninput="saveSettings()"></textarea>
+      </div>
+      <div class="settings-item">
+        <label>WhatsApp (para pedidos)</label>
+        <input type="text" id="store-whatsapp" placeholder="Ej: +51987654321" oninput="saveSettings()" />
+      </div>
+      <div class="settings-item">
+        <label>Emoji o logo de la tienda</label>
+        <input type="text" id="store-emoji" placeholder="Ej: 🛍️" maxlength="4" oninput="saveSettings()" />
+      </div>
+    </div>
+    <div class="settings-section">
+      <h3>Seguridad</h3>
+      <div class="settings-item">
+        <label>Cambiar contraseña</label>
+        <input type="password" id="new-pass" placeholder="Nueva contraseña" />
+        <button class="btn btn-primary btn-sm" style="margin-top:8px" onclick="changePassword()">Guardar contraseña</button>
+      </div>
+    </div>
+    <div class="settings-section">
+      <h3>Datos</h3>
+      <div class="settings-item">
+        <button class="btn btn-danger" onclick="clearAll()" style="width:100%;justify-content:center">🗑️ Borrar todos los productos</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== CATÁLOGO PÚBLICO ===== -->
+<div id="public-view">
+  <div class="public-header">
+    <div id="pub-emoji" style="font-size:2.5rem;margin-bottom:8px">🛍️</div>
+    <h1 id="pub-store-name">Mi<span>Catálogo</span></h1>
+    <p id="pub-store-desc">Bienvenido a nuestra tienda</p>
+  </div>
+
+  <div class="category-pills" id="pub-cat-pills">
+    <div class="pill active" onclick="filterPublic('', this)">Todos</div>
+  </div>
+
+  <div class="catalog-grid" id="public-grid"></div>
+
+  <div style="text-align:center;padding:2rem;font-size:13px;color:var(--text-muted)">
+    Hecho con ❤️ · MiCatálogo
+  </div>
+</div>
+
+<!-- ===== MODAL PRODUCTO ===== -->
+<div id="product-modal" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-title">
+      <span id="modal-title-text">Agregar producto</span>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+
+    <input type="hidden" id="edit-id" />
+
+    <div class="form-group">
+      <label>Foto del producto</label>
+      <div class="upload-area" onclick="document.getElementById('img-input').click()">
+        <input type="file" id="img-input" accept="image/*" onchange="previewImg(this)" style="display:none" />
+        <div id="upload-placeholder">
+          <div class="upload-icon">📷</div>
+          <div class="upload-text">Toca para subir una foto<br><small>JPG, PNG, WEBP</small></div>
+        </div>
+        <img id="img-preview" class="img-preview" style="display:none" />
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Nombre del producto *</label>
+      <input type="text" id="prod-name" placeholder="Ej: Camiseta azul" />
+    </div>
+    <div class="form-group">
+      <label>Categoría</label>
+      <input type="text" id="prod-cat" placeholder="Ej: Ropa, Calzado, Electrónica..." list="cats-list" />
+      <datalist id="cats-list"></datalist>
+    </div>
+    <div class="form-group">
+      <label>Precio</label>
+      <input type="number" id="prod-price" placeholder="0.00" step="0.01" min="0" />
+    </div>
+    <div class="form-group">
+      <label>Descripción</label>
+      <textarea id="prod-desc" placeholder="Descripción del producto..."></textarea>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-top:1rem">
+      <button class="btn btn-outline" style="flex:1;justify-content:center" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" style="flex:2;justify-content:center" onclick="saveProduct()">💾 Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast" class="toast"></div>
+
+// =========== DATA ===========
+<script type="module">
+import { initializeApp,  getFirestore,
+  collection,
+  addDoc,
+  getDocs,
+  deleteDoc,
+  doc,
+  updateDoc } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
+import { getFirestore } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAjKJ99emsc1BFXBX9JqYdSq874vD4VpPo",
+  authDomain: "pontelindafit.firebaseapp.com",
+  projectId: "pontelindafit",
+  storageBucket: "pontelindafit.firebasestorage.app",
+  messagingSenderId: "701748511695",
+  appId: "1:701748511695:web:2f41f6f869b202c1b948ba"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+window.db = db;
+</script>
+
+<script>
+
+let products = JSON.parse(localStorage.getItem('mcat_products') || '[]');
+let settings = JSON.parse(localStorage.getItem('mcat_settings') || '{"name":"Mi Catálogo","desc":"Bienvenido","whatsapp":"","emoji":"🛍️","pass":"admin123"}');
+let currentFilter = '';
+let editingId = null;
+
+// =========== ROUTING ===========
+function init() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('view') === 'catalog') {
+    showPublicView();
+  } else {
+    const session = sessionStorage.getItem('mcat_auth');
+    if (session === 'yes') {
+      showAdmin();
+    } else {
+      document.getElementById('login-screen').style.display = 'flex';
+    }
+  }
+  updateShareUrl();
+}
+
+function showPublicView() {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('admin-panel').style.display = 'none';
+  document.getElementById('public-view').style.display = 'block';
+  renderPublicCatalog();
+}
+
+function showAdmin() {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('public-view').style.display = 'none';
+  document.getElementById('admin-panel').style.display = 'block';
+  loadSettings();
+  renderAdminProducts();
+  updateStats();
+}
+
+// =========== AUTH ===========
+function doLogin() {
+  const pass = document.getElementById('login-pass').value;
+  const err = document.getElementById('login-error');
+  if (pass === settings.pass) {
+    err.style.display = 'none';
+    sessionStorage.setItem('mcat_auth', 'yes');
+    showAdmin();
+  } else {
+    err.style.display = 'block';
+    document.getElementById('login-pass').value = '';
+  }
+}
+function logout() {
+  sessionStorage.removeItem('mcat_auth');
+  document.getElementById('admin-panel').style.display = 'none';
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('login-pass').value = '';
+}
+function changePassword() {
+  const np = document.getElementById('new-pass').value.trim();
+  if (!np) return toast('Ingresa una contraseña');
+  if (np.length < 4) return toast('Mínimo 4 caracteres');
+  settings.pass = np;
+  saveSettingsData();
+  document.getElementById('new-pass').value = '';
+  toast('✅ Contraseña actualizada');
+}
+
+// =========== TABS ===========
+function showTab(id, el) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  el.classList.add('active');
+}
+
+// =========== PRODUCTS ===========
+function saveProduct() {
+  const name = document.getElementById('prod-name').value.trim();
+  if (!name) { toast('⚠️ El nombre es obligatorio'); return; }
+
+  const id = editingId || Date.now().toString();
+  const imgEl = document.getElementById('img-preview');
+  const imgData = imgEl.style.display !== 'none' ? imgEl.src : (editingId ? (products.find(p=>p.id===editingId)||{}).img || '' : '');
+
+  const prod = {
+    id,
+    name,
+    category: document.getElementById('prod-cat').value.trim(),
+    price: parseFloat(document.getElementById('prod-price').value) || 0,
+    desc: document.getElementById('prod-desc').value.trim(),
+    img: imgData
+  };
+
+  if (editingId) {
+    const idx = products.findIndex(p => p.id === editingId);
+    if (idx !== -1) products[idx] = prod;
+  } else {
+    products.unshift(prod);
+  }
+
+  Firestore.setItem('mcat_products', JSON.stringify(products));
+  closeModal();
+  renderAdminProducts();
+  updateStats();
+  toast(editingId ? '✅ Producto actualizado' : '✅ Producto agregado');
+}
+
+function deleteProduct(id) {
+  if (!confirm('¿Eliminar este producto?')) return;
+  products = products.filter(p => p.id !== id);
+  Firestore.setItem('mcat_products', JSON.stringify(products));
+  renderAdminProducts();
+  updateStats();
+  toast('🗑️ Producto eliminado');
+}
+
+function editProduct(id) {
+  const p = products.find(x => x.id === id);
+  if (!p) return;
+  editingId = id;
+  document.getElementById('modal-title-text').textContent = 'Editar producto';
+  document.getElementById('prod-name').value = p.name;
+  document.getElementById('prod-cat').value = p.category || '';
+  document.getElementById('prod-price').value = p.price || '';
+  document.getElementById('prod-desc').value = p.desc || '';
+  if (p.img) {
+    document.getElementById('img-preview').src = p.img;
+    document.getElementById('img-preview').style.display = 'block';
+    document.getElementById('upload-placeholder').style.display = 'none';
+  }
+  document.getElementById('product-modal').classList.add('open');
+}
+
+function renderAdminProducts() {
+  const q = (document.getElementById('admin-search')?.value || '').toLowerCase();
+  const filtered = products.filter(p =>
+    p.name.toLowerCase().includes(q) ||
+    (p.category||'').toLowerCase().includes(q)
+  );
+  const grid = document.getElementById('admin-grid');
+
+  if (!filtered.length) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="icon">📦</div><h3>${q ? 'Sin resultados' : 'Sin productos aún'}</h3><p>${q ? 'Prueba con otra búsqueda' : 'Agrega tu primer producto'}</p></div>`;
+    return;
+  }
+
+  const cats = [...new Set(products.map(p=>p.category).filter(Boolean))];
+  const dl = document.getElementById('cats-list');
+  if (dl) dl.innerHTML = cats.map(c=>`<option value="${c}">`).join('');
+
+  grid.innerHTML = filtered.map(p => `
+    <div class="product-card">
+      ${p.category ? `<div class="product-category">${p.category}</div>` : ''}
+      ${p.img ? `<img src="${p.img}" alt="${p.name}" loading="lazy" />` : `<div class="no-img">📦</div>`}
+      <div class="product-info">
+        <div class="product-name">${p.name}</div>
+        ${p.desc ? `<div class="product-desc">${p.desc}</div>` : ''}
+        ${p.price ? `<div class="product-price">S/ ${p.price.toFixed(2)}</div>` : ''}
+      </div>
+      <div class="admin-actions">
+        <button class="btn btn-edit btn-sm" onclick="editProduct('${p.id}')">✏️ Editar</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteProduct('${p.id}')">🗑️</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function updateStats() {
+  document.getElementById('stat-total').textContent = products.length;
+  const cats = new Set(products.map(p=>p.category).filter(Boolean));
+  document.getElementById('stat-cats').textContent = cats.size;
+}
+
+// =========== MODAL ===========
+function openModal() {
+  editingId = null;
+  document.getElementById('modal-title-text').textContent = 'Agregar producto';
+  document.getElementById('prod-name').value = '';
+  document.getElementById('prod-cat').value = '';
+  document.getElementById('prod-price').value = '';
+  document.getElementById('prod-desc').value = '';
+  document.getElementById('img-preview').style.display = 'none';
+  document.getElementById('img-preview').src = '';
+  document.getElementById('upload-placeholder').style.display = 'block';
+  document.getElementById('edit-id').value = '';
+  document.getElementById('product-modal').classList.add('open');
+}
+function closeModal() {
+  document.getElementById('product-modal').classList.remove('open');
+  editingId = null;
+}
+document.getElementById('product-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+function previewImg(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    document.getElementById('img-preview').src = e.target.result;
+    document.getElementById('img-preview').style.display = 'block';
+    document.getElementById('upload-placeholder').style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+}
+
+// =========== PUBLIC CATALOG ===========
+function viewPublicCatalog() {
+  showPublicView();
+  window.history.pushState({}, '', '?view=catalog');
+}
+
+function renderPublicCatalog() {
+  const s = JSON.parse(localStorage.getItem('mcat_settings') || '{}');
+  const prods = JSON.parse(localStorage.getItem('mcat_products') || '[]');
+
+  document.getElementById('pub-store-name').textContent = s.name || 'Mi Catálogo';
+  document.getElementById('pub-store-desc').textContent = s.desc || '';
+  document.getElementById('pub-emoji').textContent = s.emoji || '🛍️';
+
+  const cats = [...new Set(prods.map(p=>p.category).filter(Boolean))];
+  const pills = document.getElementById('pub-cat-pills');
+  pills.innerHTML = `<div class="pill active" onclick="filterPublic('',this)">Todos</div>` +
+    cats.map(c => `<div class="pill" onclick="filterPublic('${c}',this)">${c}</div>`).join('');
+
+  renderPublicGrid(prods, s);
+}
+
+function filterPublic(cat, el) {
+  document.querySelectorAll('#pub-cat-pills .pill').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  currentFilter = cat;
+  const prods = JSON.parse(localStorage.getItem('mcat_products') || '[]');
+  const s = JSON.parse(localStorage.getItem('mcat_settings') || '{}');
+  const filtered = cat ? prods.filter(p => p.category === cat) : prods;
+  renderPublicGrid(filtered, s);
+}
+
+function renderPublicGrid(prods, s) {
+  const grid = document.getElementById('public-grid');
+  if (!prods.length) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="icon">🛍️</div><h3>Sin productos disponibles</h3></div>`;
+    return;
+  }
+  grid.innerHTML = prods.map(p => {
+    const wa = s.whatsapp ? s.whatsapp.replace(/\D/g,'') : '';
+    const waMsg = encodeURIComponent(`Hola! Me interesa: ${p.name}${p.price ? ' (S/ '+p.price.toFixed(2)+')' : ''}`);
+    return `
+    <div class="public-card">
+      ${p.img ? `<img src="${p.img}" alt="${p.name}" loading="lazy" />` : `<div class="no-img">📦</div>`}
+      <div class="public-card-info">
+        ${p.category ? `<div class="public-category-badge">${p.category}</div>` : ''}
+        <div class="public-card-name">${p.name}</div>
+        ${p.desc ? `<div class="public-card-desc">${p.desc}</div>` : ''}
+        ${p.price ? `<div class="public-price">S/ ${p.price.toFixed(2)}</div>` : ''}
+      </div>
+      ${wa ? `<a class="whatsapp-btn" href="https://wa.me/${wa}?text=${waMsg}" target="_blank">💬 Consultar por WhatsApp</a>` : ''}
+    </div>
+  `}).join('');
+}
+
+// =========== SETTINGS ===========
+function loadSettings() {
+  document.getElementById('store-name').value = settings.name || '';
+  document.getElementById('store-desc').value = settings.desc || '';
+  document.getElementById('store-whatsapp').value = settings.whatsapp || '';
+  document.getElementById('store-emoji').value = settings.emoji || '🛍️';
+}
+function saveSettings() {
+  settings.name = document.getElementById('store-name').value;
+  settings.desc = document.getElementById('store-desc').value;
+  settings.whatsapp = document.getElementById('store-whatsapp').value;
+  settings.emoji = document.getElementById('store-emoji').value;
+  saveSettingsData();
+}
+function saveSettingsData() {
+  localStorage.setItem('mcat_settings', JSON.stringify(settings));
+}
+function clearAll() {
+  if (!confirm('¿Eliminar TODOS los productos? Esta acción no se puede deshacer.')) return;
+  products = [];
+  Firestore.setItem('mcat_products', JSON.stringify(products));
+  renderAdminProducts();
+  updateStats();
+  toast('🗑️ Todos los productos eliminados');
+}
+
+// =========== SHARE ===========
+function updateShareUrl() {
+  const url = window.location.href.split('?')[0] + '?view=catalog';
+  const el = document.getElementById('share-url-display');
+  if (el) el.textContent = url;
+}
+function copyLink() {
+  const url = window.location.href.split('?')[0] + '?view=catalog';
+  navigator.clipboard.writeText(url).then(() => toast('✅ Enlace copiado'));
+}
+function shareWhatsApp() {
+  const url = window.location.href.split('?')[0] + '?view=catalog';
+  window.open(`https://wa.me/?text=¡Mira mi catálogo de productos! ${encodeURIComponent(url)}`, '_blank');
+}
+function shareFacebook() {
+  const url = window.location.href.split('?')[0] + '?view=catalog';
+  window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`, '_blank');
+}
+function shareInstagram() {
+  copyLink();
+  toast('✅ Enlace copiado — pégalo en tu bio de Instagram');
+}
+function generateQR() {
+  const url = window.location.href.split('?')[0] + '?view=catalog';
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}`;
+  document.getElementById('qr-area').innerHTML = `
+    <img src="${qrUrl}" style="width:180px;height:180px;border-radius:8px" />
+    <br><a href="${qrUrl}" download="qr-catalogo.png" class="btn btn-outline btn-sm" style="margin-top:10px;display:inline-flex">⬇️ Descargar QR</a>
+  `;
+}
+
+// =========== TOAST ===========
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+// =========== START ===========
+init();
+</script>
+</body>
+</html>
